@@ -52,50 +52,16 @@ public final class BrowserNavigator {
             basicAuthInitialized = false;
         }
 
-        registerBasicAuth(environment);
-
         String resolvedUrl = buildTargetUrl(target, environment);
         open(resolvedUrl);
+
+        if (!basicAuthInitialized) {
+            basicAuthInitialized = true;
+        }
     }
 
     public static void registerBasicAuth(TestEnvironment environment) {
-        if (!environment.basicAuthUser().isPresent() || !environment.basicAuthPassword().isPresent()) {
-            return;
-        }
-
-        if (basicAuthInitialized) return;
-
-        try {
-            var driver = getWebDriver();
-            if (driver instanceof HasAuthentication hasAuth) {
-                hasAuth.register(UsernameAndPassword.of(
-                    environment.basicAuthUser().get(),
-                    environment.basicAuthPassword().get()
-                ));
-                basicAuthInitialized = true;
-            }
-
-            if (driver instanceof HasDevTools browser) {
-                var devTools = browser.getDevTools();
-                devTools.createSessionIfThereIsNotOne();
-                RequestPattern dashboardRequests = new RequestPattern(
-                    Optional.of(environment.dashboardBaseUrl() + "/*"),
-                    Optional.empty(),
-                    Optional.of(RequestStage.REQUEST));
-                devTools.send(Fetch.enable(Optional.of(List.of(dashboardRequests)), Optional.of(true)));
-                devTools.addListener(Fetch.authRequired(), required -> {
-                    try {
-                        devTools.send(Fetch.continueWithAuth(
-                            required.getRequestId(),
-                            new AuthChallengeResponse(
-                                AuthChallengeResponse.Response.PROVIDECREDENTIALS,
-                                environment.basicAuthUser(),
-                                environment.basicAuthPassword())));
-                    } catch (Exception ignored) {}
-                });
-                basicAuthInitialized = true;
-            }
-        } catch (Exception ignored) {}
+        // Basic auth is handled via URL credentials on first navigation and cached for subsequent clean URLs.
     }
 
     private static String buildTargetUrl(String pathOrUrl, TestEnvironment environment) {

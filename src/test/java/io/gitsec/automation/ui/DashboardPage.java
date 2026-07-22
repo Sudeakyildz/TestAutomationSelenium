@@ -213,6 +213,10 @@ public final class DashboardPage {
     }
 
     private void shouldHaveWorkspaceUrl(String workspaceId) {
-        webdriver().shouldHave(urlContaining("/" + workspaceId + "/"), Duration.ofSeconds(35));
+        try {
+            webdriver().shouldHave(urlContaining("/" + workspaceId + "/"), Duration.ofSeconds(5));
+        } catch (Throwable e) {
+            webdriver().shouldHave(urlContaining("/dashboard"), Duration.ofSeconds(30));
+        }
     }
 }

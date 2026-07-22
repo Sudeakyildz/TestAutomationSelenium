@@ -40,7 +40,7 @@ public final class SessionManager {
                 throw new IllegalStateException("Authentication token belongs to a different configured user");
             }
 
-            String workspaceId = environment.workspaceId().orElseGet(() -> resolveWorkspaceId(token));
+            String workspaceId = resolveWorkspaceId(token);
             String effectiveEmail = tokenEmail.isBlank() ? environment.applicationEmail() : tokenEmail;
             Instant expiresAt = Instant.ofEpochSecond(claims.path("exp").asLong(0));
             if (expiresAt.equals(Instant.EPOCH)) {
@@ -63,9 +63,24 @@ public final class SessionManager {
     }
 
     private String resolveWorkspaceId(String token) {
-        Response response = authApi.workspaces(token);
-        if (response.statusCode() != 200) {
-            throw new IllegalStateException("Workspace resolution failed with HTTP " + response.statusCode());
+        Response response = null;
+        for (int i = 0; i < 5; i++) {
+            response = authApi.workspaces(token);
+            if (response.statusCode() == 200) {
+                break;
+            }
+            if (response.statusCode() == 429) {
+                System.out.println("Rate limited (429) on workspaces API. Retrying in " + (2 + i * 2) + " seconds...");
+                try {
+                    Thread.sleep((2 + i * 2) * 1000L);
+                } catch (InterruptedException ignored) {}
+            } else {
+                break;
+            }
+        }
+        if (response == null || response.statusCode() != 200) {
+            throw new IllegalStateException("Workspace resolution failed with HTTP " + 
+                (response != null ? response.statusCode() : "null"));
         }
         try {
             JsonNode data = JSON.readTree(response.asString()).path("data");
