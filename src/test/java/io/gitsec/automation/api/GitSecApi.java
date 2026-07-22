@@ -12,11 +12,18 @@ public final class GitSecApi {
     }
 
     public Response get(String path) {
-        return RestAssured.given()
+        var spec = RestAssured.given()
             .baseUri(environment.apiBaseUrl().toString())
-            .redirects().follow(false)
-            .when()
-            .get(path);
+            .redirects().follow(false);
+
+        if (environment.basicAuthUser().isPresent() && environment.basicAuthPassword().isPresent()) {
+            spec = spec.auth().preemptive().basic(
+                environment.basicAuthUser().get(),
+                environment.basicAuthPassword().get()
+            );
+        }
+
+        return spec.when().get(path);
     }
 }
 

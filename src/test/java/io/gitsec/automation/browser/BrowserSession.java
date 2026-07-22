@@ -51,6 +51,8 @@ public final class BrowserSession {
         SelenideLogger.addListener("gitsec-step", new io.gitsec.automation.reporting.SelenideStepListener());
     }
 
+
+
     private static void configureChromeDriverOverride() {
         String configured = System.getProperty("webdriver.chrome.driver");
         if (configured == null || configured.isBlank()) {
