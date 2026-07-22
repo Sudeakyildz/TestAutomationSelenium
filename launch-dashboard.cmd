@@ -18,5 +18,6 @@ if defined GITSEC_PORT_BUSY (
 )
 
 echo [GitSec] Guncel dashboard derleniyor ve baslatiliyor...
-call mvnw.cmd -o "-Dmaven.repo.local=%~dp0..\m2repo" -q -DskipTests compile exec:java
+call mvnw.cmd -DskipTests compile exec:java
 endlocal
+
