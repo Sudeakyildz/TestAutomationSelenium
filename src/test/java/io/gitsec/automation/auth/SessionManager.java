@@ -4,13 +4,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.gitsec.automation.config.TestEnvironment;
+import io.gitsec.automation.reporting.StepLogger;
 import io.restassured.response.Response;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Base64;
 
 public final class SessionManager {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Path DISK_CACHE_FILE = Path.of("target", "session-cache.json");
     private static AuthenticatedSession cached;
 
     private final TestEnvironment environment;
@@ -22,11 +27,25 @@ public final class SessionManager {
     }
 
     public synchronized AuthenticatedSession getOrCreate() {
-        if (cached != null && cached.isReusableFor(environment.applicationEmail(), Instant.now())) {
+        String currentEmail = environment.applicationEmail();
+        Instant now = Instant.now();
+
+        // 1. Check in-memory static cache
+        if (cached != null && cached.isReusableFor(currentEmail, now)) {
             return cached;
         }
 
-        Response response = authApi.signIn(environment.applicationEmail(), environment.applicationPassword());
+        // 2. Check persistent disk cache (target/session-cache.json) to prevent Rate Limiting (429) across JVM runs
+        AuthenticatedSession diskSession = loadFromDiskCache(currentEmail, now);
+        if (diskSession != null) {
+            StepLogger.info("Oturum çerezi/token disk önbelleğinden (target/session-cache.json) okundu. /auth/signin API çağrısı atlandı.");
+            cached = diskSession;
+            return cached;
+        }
+
+        // 3. Fallback to API Sign-In
+        StepLogger.info("Geçerli önbellek bulunamadı. Staging API üzerinden /auth/signin isteği atılıyor: " + currentEmail);
+        Response response = authApi.signIn(currentEmail, environment.applicationPassword());
         if (response.statusCode() != 200) {
             throw new IllegalStateException("Authentication bootstrap failed with HTTP " + response.statusCode());
         }
@@ -36,7 +55,7 @@ public final class SessionManager {
             String token = requiredText(data, "token");
             JsonNode claims = jwtClaims(token);
             String tokenEmail = firstText(claims, "email", "user_email", "sub");
-            if (!tokenEmail.isBlank() && !tokenEmail.equalsIgnoreCase(environment.applicationEmail())) {
+            if (!tokenEmail.isBlank() && !tokenEmail.equalsIgnoreCase(currentEmail)) {
                 throw new IllegalStateException("Authentication token belongs to a different configured user");
             }
 
@@ -54,12 +73,62 @@ public final class SessionManager {
                 buildTourState(),
                 expiresAt,
                 effectiveEmail);
+
+            saveToDiskCache(cached);
             return cached;
         } catch (IllegalStateException exception) {
             throw exception;
         } catch (Exception exception) {
             throw new IllegalStateException("Authentication bootstrap response could not be processed", exception);
         }
+    }
+
+    private AuthenticatedSession loadFromDiskCache(String targetEmail, Instant now) {
+        if (!Files.isRegularFile(DISK_CACHE_FILE)) {
+            return null;
+        }
+
+        try {
+            String jsonStr = Files.readString(DISK_CACHE_FILE);
+            JsonNode root = JSON.readTree(jsonStr);
+
+            String userEmail = root.path("userEmail").asText("");
+            long expSeconds = root.path("expiresAtEpochSecond").asLong(0);
+            Instant expiresAt = Instant.ofEpochSecond(expSeconds);
+
+            if (!userEmail.equalsIgnoreCase(targetEmail) || expiresAt.isBefore(now.plusSeconds(300))) {
+                return null;
+            }
+
+            String token = root.path("token").asText("");
+            String workspaceId = root.path("workspaceId").asText("");
+            String authStateJson = root.path("authStateJson").asText("");
+            String tourStateJson = root.path("tourStateJson").asText("");
+
+            if (token.isBlank() || workspaceId.isBlank()) {
+                return null;
+            }
+
+            return new AuthenticatedSession(token, workspaceId, authStateJson, tourStateJson, expiresAt, userEmail);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void saveToDiskCache(AuthenticatedSession session) {
+        try {
+            Files.createDirectories(DISK_CACHE_FILE.getParent());
+            ObjectNode root = JSON.createObjectNode();
+            root.put("token", session.token());
+            root.put("workspaceId", session.workspaceId());
+            root.put("authStateJson", session.authStateJson());
+            root.put("tourStateJson", session.tourStateJson());
+            root.put("expiresAtEpochSecond", session.expiresAt().getEpochSecond());
+            root.put("userEmail", session.email());
+
+            Files.writeString(DISK_CACHE_FILE, JSON.writeValueAsString(root));
+
+        } catch (Exception ignored) {}
     }
 
     private String resolveWorkspaceId(String token) {
