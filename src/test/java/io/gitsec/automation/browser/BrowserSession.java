@@ -29,7 +29,13 @@ public final class BrowserSession {
         if ("chrome".equalsIgnoreCase(Configuration.browser)) {
             ChromeOptions options = new ChromeOptions();
             configureChromeBinaryOverride(options);
-            options.addArguments("--no-sandbox", "--disable-gpu", "--disable-http2", "--disable-http-cache");
+            options.addArguments("--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--remote-allow-origins=*");
+            options.addArguments("--disable-blink-features=AutomationControlled");
+            options.setExperimentalOption("excludeSwitches", java.util.Collections.singletonList("enable-automation"));
+            options.setExperimentalOption("useAutomationExtension", false);
+            options.setPageLoadStrategy(org.openqa.selenium.PageLoadStrategy.NORMAL);
+
+
             if (isHeadless) {
                 options.addArguments("--headless=new");
             } else {
@@ -37,6 +43,8 @@ public final class BrowserSession {
             }
             Configuration.browserCapabilities = options;
         }
+
+
         SelenideLogger.addListener("allure", new AllureSelenide()
             .screenshots(true)
             .savePageSource(true));

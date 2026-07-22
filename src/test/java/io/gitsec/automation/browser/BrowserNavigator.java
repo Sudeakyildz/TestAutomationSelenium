@@ -79,18 +79,22 @@ public final class BrowserNavigator {
             }
         }
 
-        if (!basicAuthInitialized && environment.basicAuthUser().isPresent() && environment.basicAuthPassword().isPresent()) {
-            String user = environment.basicAuthUser().get();
-            String pass = environment.basicAuthPassword().get();
-            String encodedPass = URLEncoder.encode(pass, StandardCharsets.UTF_8);
+        if (environment.basicAuthUser().isPresent() && environment.basicAuthPassword().isPresent()) {
+            String user = environment.basicAuthUser().get().trim();
+            String pass = environment.basicAuthPassword().get().trim();
+            if (!user.isBlank() && !pass.isBlank()) {
+                String encodedUser = URLEncoder.encode(user, StandardCharsets.UTF_8);
+                String encodedPass = URLEncoder.encode(pass, StandardCharsets.UTF_8);
 
-            if (fullUrl.startsWith("https://") && !fullUrl.contains("@")) {
-                return "https://" + user + ":" + encodedPass + "@" + fullUrl.substring(8);
-            } else if (fullUrl.startsWith("http://") && !fullUrl.contains("@")) {
-                return "http://" + user + ":" + encodedPass + "@" + fullUrl.substring(7);
+                if (fullUrl.startsWith("https://") && !fullUrl.contains("@")) {
+                    return "https://" + encodedUser + ":" + encodedPass + "@" + fullUrl.substring(8);
+                } else if (fullUrl.startsWith("http://") && !fullUrl.contains("@")) {
+                    return "http://" + encodedUser + ":" + encodedPass + "@" + fullUrl.substring(7);
+                }
             }
         }
 
         return fullUrl;
     }
+
 }
