@@ -29,7 +29,7 @@ public final class BrowserSession {
         if ("chrome".equalsIgnoreCase(Configuration.browser)) {
             ChromeOptions options = new ChromeOptions();
             configureChromeBinaryOverride(options);
-            options.addArguments("--no-sandbox", "--disable-gpu");
+            options.addArguments("--no-sandbox", "--disable-gpu", "--disable-http2", "--disable-http-cache");
             if (isHeadless) {
                 options.addArguments("--headless=new");
             } else {
@@ -42,6 +42,8 @@ public final class BrowserSession {
             .savePageSource(true));
         SelenideLogger.addListener("gitsec-step", new io.gitsec.automation.reporting.SelenideStepListener());
     }
+
+
 
     private static void configureChromeDriverOverride() {
         String configured = System.getProperty("webdriver.chrome.driver");

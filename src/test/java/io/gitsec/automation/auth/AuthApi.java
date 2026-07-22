@@ -12,13 +12,35 @@ public final class AuthApi {
         this.environment = environment;
     }
 
+    private io.restassured.specification.RequestSpecification baseRequest() {
+        var spec = given().baseUri(environment.apiBaseUrl().toString());
+        if (environment.basicAuthUser().isPresent() && environment.basicAuthPassword().isPresent()) {
+            spec = spec.auth().preemptive().basic(
+                environment.basicAuthUser().get(),
+                environment.basicAuthPassword().get()
+            );
+        }
+        return spec;
+    }
+
     public Response signIn(String email, String password) {
-        return given()
-            .baseUri(environment.apiBaseUrl().toString())
-            .contentType("application/json")
-            .body(new SignInRequest(email, password))
-        .when()
-            .post("/auth/signin");
+        Response response = null;
+        for (int i = 0; i < 5; i++) {
+            response = baseRequest()
+                .contentType("application/json")
+                .body(new SignInRequest(email, password))
+            .when()
+                .post("/auth/signin");
+                
+            if (response.statusCode() != 429) {
+                break;
+            }
+            System.out.println("Rate limited (429) on sign-in API. Retrying in " + (3 + i * 3) + " seconds...");
+            try {
+                Thread.sleep((3 + i * 3) * 1000L);
+            } catch (InterruptedException ignored) {}
+        }
+        return response;
     }
 
     public Response workspaces(String token) {
@@ -36,4 +58,3 @@ public final class AuthApi {
             .accept("application/json");
     }
 }
-

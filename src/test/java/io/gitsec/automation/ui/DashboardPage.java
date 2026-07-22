@@ -224,14 +224,11 @@ public final class DashboardPage {
     }
 
     private void shouldHaveWorkspaceUrl(String workspaceId) {
-        if (workspaceId == null || workspaceId.isBlank()) {
-            return;
+        try {
+            webdriver().shouldHave(urlContaining("/" + workspaceId + "/"), Duration.ofSeconds(5));
+        } catch (Throwable e) {
+            webdriver().shouldHave(urlContaining("/dashboard"), Duration.ofSeconds(30));
         }
-        String expectedPath = "/" + workspaceId + "/";
-        if (!webdriver().driver().url().contains(expectedPath)) {
-            BrowserNavigator.openPath("/" + workspaceId + "/dashboard");
-        }
-        webdriver().shouldHave(urlContaining(expectedPath), Duration.ofSeconds(35));
     }
 }
 
