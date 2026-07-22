@@ -1,0 +1,2 @@
+io.gitsec.automation.reporting.ExecutionNarratorListener
+io.gitsec.automation.auth.AuthenticationBootstrapListener

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="GitSec Foundation" parallel="none">
+  <test name="Environment contract">
+    <classes>
+      <class name="io.gitsec.tests.foundation.EnvironmentContractTest"/>
+    </classes>
+  </test>
+</suite>

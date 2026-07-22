@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="GitSec API Smoke" parallel="none">
+  <test name="Authentication API">
+    <classes>
+      <class name="io.gitsec.tests.authentication.LoginApiTest"/>
+    </classes>
+  </test>
+</suite>
+

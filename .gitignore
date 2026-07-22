@@ -1,0 +1,10 @@
+.idea/
+.vscode/
+target/
+allure-results/
+allure-report/
+.mvn/cache/
+.jdk/cache/
+.env
+*.log
+*.iml

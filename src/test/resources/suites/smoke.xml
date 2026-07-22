@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="GitSec Smoke" parallel="none">
+  <test name="Foundation and connectivity">
+    <groups><run><include name="smoke"/></run></groups>
+    <packages>
+      <package name="io.gitsec.tests.foundation"/>
+      <package name="io.gitsec.tests.authentication"/>
+    </packages>
+  </test>
+</suite>

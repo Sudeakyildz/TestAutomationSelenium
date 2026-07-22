@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="GitSec UI Smoke" parallel="none">
+  <test name="Login UI">
+    <classes>
+      <class name="io.gitsec.tests.authentication.LoginUiTest"/>
+      <class name="io.gitsec.tests.authentication.AuthenticatedSessionUiTest"/>
+      <class name="io.gitsec.tests.authentication.LoginFailureUiTest"/>
+      <class name="io.gitsec.tests.authentication.ForgotPasswordUiTest"/>
+      <class name="io.gitsec.tests.authentication.RegisterValidationUiTest"/>
+      <class name="io.gitsec.tests.authentication.LogoutUiTest"/>
+    </classes>
+  </test>
+</suite>
