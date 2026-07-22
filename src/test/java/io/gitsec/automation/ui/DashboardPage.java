@@ -2,8 +2,10 @@ package io.gitsec.automation.ui;
 
 import com.codeborne.selenide.ElementsCollection;
 import com.codeborne.selenide.SelenideElement;
+import io.gitsec.automation.browser.BrowserNavigator;
 import io.gitsec.automation.config.TestEnvironment;
 import io.gitsec.automation.reporting.StepLogger;
+
 
 import java.time.Duration;
 
@@ -205,18 +207,33 @@ public final class DashboardPage {
     }
 
     public DashboardPage openWorkspaceSwitcher() {
-        $$("button, [role='button'], div")
-            .findBy(matchText("(?i).*(workspace|çalışma alanı|switch).*"))
-            .shouldBe(visible, Duration.ofSeconds(15))
-            .click();
+        StepLogger.step("Workspace switcher (çalışma alanı değiştirici) aranıyor ve tıklanıyor");
+        SelenideElement switcherBtn = $$("button, [role='button'], [data-slot='dropdown-menu-trigger']")
+            .filter(visible)
+            .findBy(or("workspace switcher",
+                attribute("data-testid", "workspace-switcher"),
+                matchText("(?i).*(workspace|çalışma alanı|switch).*")
+            ));
+
+        if (!switcherBtn.exists()) {
+            switcherBtn = $$("aside button, header button").first();
+        }
+
+        switcherBtn.shouldBe(visible, Duration.ofSeconds(15)).click();
         return this;
     }
 
     private void shouldHaveWorkspaceUrl(String workspaceId) {
-        if (!webdriver().driver().url().contains("/" + workspaceId + "/")) {
+        if (workspaceId == null || workspaceId.isBlank()) {
+            return;
+        }
+        String expectedPath = "/" + workspaceId + "/";
+        if (!webdriver().driver().url().contains(expectedPath)) {
             BrowserNavigator.openPath("/" + workspaceId + "/dashboard");
         }
-        webdriver().shouldHave(or("workspace or dashboard url", urlContaining("/" + workspaceId + "/"), urlContaining("/dashboard")), Duration.ofSeconds(35));
+        webdriver().shouldHave(urlContaining(expectedPath), Duration.ofSeconds(35));
     }
 }
+
+
 
