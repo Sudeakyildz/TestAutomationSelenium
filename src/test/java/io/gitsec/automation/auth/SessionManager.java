@@ -59,7 +59,14 @@ public final class SessionManager {
                 throw new IllegalStateException("Authentication token belongs to a different configured user");
             }
 
-            String workspaceId = environment.workspaceId().orElseGet(() -> resolveWorkspaceId(token));
+            String workspaceId = firstText(data, "tenantId", "workspaceId");
+            if (workspaceId.isBlank()) {
+                workspaceId = firstText(claims, "tenant_id", "workspace_id");
+            }
+            if (workspaceId.isBlank()) {
+                workspaceId = environment.workspaceId().orElseGet(() -> resolveWorkspaceId(token));
+            }
+
             String effectiveEmail = tokenEmail.isBlank() ? currentEmail : tokenEmail;
             Instant expiresAt = Instant.ofEpochSecond(claims.path("exp").asLong(0));
             if (expiresAt.equals(Instant.EPOCH)) {

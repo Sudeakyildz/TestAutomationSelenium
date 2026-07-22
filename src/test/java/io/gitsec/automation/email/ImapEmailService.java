@@ -208,5 +208,98 @@ public final class ImapEmailService {
         }
     }
 
+    public String waitForAtlassianOtpCode(Duration timeout, Instant requestedAt) {
+        StepLogger.step("Bitbucket / Atlassian OTP doğrulama kodu IMAP üzerinden bekleniyor (sunucu: " + host + ")");
+        String[] result = new String[1];
+        Instant minReceivedAt = requestedAt != null ? requestedAt.minusSeconds(180) : Instant.now().minusSeconds(900);
+
+        await().atMost(timeout).pollInterval(Duration.ofSeconds(3)).until(() -> {
+            try {
+                result[0] = fetchAtlassianOtpCode(minReceivedAt).orElse(null);
+            } catch (Exception e) {
+                StepLogger.info("Atlassian IMAP tarama denemesi: " + e.getMessage());
+                result[0] = null;
+            }
+            return result[0] != null;
+        });
+        StepLogger.pass("Bitbucket / Atlassian IMAP doğrulama kodu başarıyla çekildi: " + result[0]);
+        return result[0];
+    }
+
+    public Optional<String> fetchAtlassianOtpCode(Instant notBefore) throws MessagingException, IOException {
+        Properties properties = new Properties();
+        properties.put("mail.store.protocol", "imaps");
+        properties.put("mail.imaps.host", host);
+        properties.put("mail.imaps.port", String.valueOf(port));
+        properties.put("mail.imaps.ssl.enable", "true");
+        properties.put("mail.imaps.connectiontimeout", "15000");
+        properties.put("mail.imaps.timeout", "15000");
+
+        String cleanPass = password != null ? password.replaceAll("\\s+", "") : "";
+
+        try (Store store = Session.getInstance(properties).getStore("imaps")) {
+            store.connect(host, port, username, cleanPass);
+            Folder inbox = store.getFolder("INBOX");
+            try {
+                inbox.open(Folder.READ_ONLY);
+                int count = inbox.getMessageCount();
+                if (count == 0) return Optional.empty();
+                Message[] messages = inbox.getMessages(Math.max(1, count - 49), count);
+                for (int index = messages.length - 1; index >= 0; index--) {
+                    Message message = messages[index];
+                    Date received = message.getReceivedDate();
+                    if (received == null) {
+                        received = message.getSentDate();
+                    }
+                    String subject = Optional.ofNullable(message.getSubject()).orElse("");
+                    String from = Arrays.toString(message.getFrom()).toLowerCase();
+
+                    if (received != null && notBefore != null && received.toInstant().isBefore(notBefore)) continue;
+                    if (!from.contains("bitbucket") && !from.contains("atlassian") 
+                        && !subject.toLowerCase().contains("bitbucket") && !subject.toLowerCase().contains("atlassian") 
+                        && !subject.toLowerCase().contains("nearly there") && !subject.toLowerCase().contains("tamamlamak") 
+                        && !subject.toLowerCase().contains("doğrulama") && !subject.toLowerCase().contains("code") 
+                        && !subject.toLowerCase().contains("kod")) continue;
+
+                    String body = readContent(message);
+                    // Strip HTML tags and entities so inline CSS styles don't corrupt regex matching
+                    String plainText = body.replaceAll("(?s)<[^>]*>", " ").replaceAll("&[a-zA-Z0-9#]+;", " ").replaceAll("\\s+", " ");
+                    String fullText = subject + "\n" + plainText;
+
+                    // 1. Contextual match for both Turkish ("kodu girin:", "doğrulama kodu") and English ("verification code is:")
+                    Matcher m = Pattern.compile("(?:verification code|code is|nearly there|kodu girin|tamamlamak üzeresiniz|doğrulama kodu|güvenlik önlemi)[^A-Z0-9]{0,80}\\b([A-Z0-9]{6})\\b", Pattern.CASE_INSENSITIVE).matcher(fullText);
+                    if (m.find()) {
+                        String code = m.group(1).toUpperCase(java.util.Locale.ENGLISH);
+                        return Optional.of(code);
+                    }
+
+
+                    // 2. Fallback matcher for 6-character alphanumeric code
+                    Matcher mStandalone = Pattern.compile("\\b([A-Z0-9]{6})\\b").matcher(plainText);
+                    while (mStandalone.find()) {
+                        String code = mStandalone.group(1).toUpperCase(java.util.Locale.ENGLISH);
+                        if (!isCommonIgnoredWord(code)) {
+                            return Optional.of(code);
+                        }
+                    }
+                }
+                return Optional.empty();
+            } finally {
+                if (inbox.isOpen()) inbox.close(false);
+            }
+        }
+    }
+
+    private static boolean isCommonIgnoredWord(String word) {
+        if (word == null || word.length() != 6) return true;
+        String w = word.toUpperCase(java.util.Locale.ENGLISH);
+        return w.equals("BITBUCK") || w.equals("ATLASSI") || w.equals("ACTION") || w.equals("PLEASE")
+            || w.equals("IGNORE") || w.equals("EXPIRE") || w.equals("MINUTE") || w.equals("NEARLY")
+            || w.equals("VERIFY") || w.equals("CANCEL") || w.equals("MOBILE") || w.equals("HEADER")
+            || w.equals("FOOTER") || w.equals("BUTTON") || w.equals("SYSTEM") || w.equals("DOMAIN");
+    }
+
     public record ResetEmail(String subject, String from, Instant receivedAt, String resetLink) {}
 }
+
+

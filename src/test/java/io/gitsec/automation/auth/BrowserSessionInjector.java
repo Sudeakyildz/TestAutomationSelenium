@@ -17,13 +17,13 @@ public final class BrowserSessionInjector {
     }
 
     public void apply(AuthenticatedSession session) {
-        String dashboardPath = "/" + session.workspaceId() + "/dashboard";
-        openPath(dashboardPath);
-        com.codeborne.selenide.Selenide.$("body").shouldBe(com.codeborne.selenide.Condition.visible, java.time.Duration.ofSeconds(15));
+        // 1. Open origin root to establish origin for cookies & localStorage
+        openPath("/");
 
+
+        // 2. Set gs_token cookie
         try {
             Cookie tokenCookie = new Cookie.Builder("gs_token", session.token())
-                .domain(".gitsec.io")
                 .path("/")
                 .isSecure(true)
                 .sameSite("Lax")
@@ -33,21 +33,31 @@ public final class BrowserSessionInjector {
             try {
                 Cookie fallbackCookie = new Cookie.Builder("gs_token", session.token())
                     .path("/")
-                    .isSecure(true)
-                    .sameSite("Lax")
                     .build();
                 getWebDriver().manage().addCookie(fallbackCookie);
             } catch (Exception ignored) {}
         }
 
-        executeJavaScript(
-            "window.localStorage.setItem('gs-auth', arguments[0]);" +
-                "window.localStorage.setItem('gs-tour', arguments[1]);",
-            session.authStateJson(), session.tourStateJson());
+        // 3. Set LocalStorage auth and tour state with retry
+        for (int attempt = 0; attempt < 5; attempt++) {
+            try {
+                executeJavaScript(
+                    "window.localStorage.setItem('gs-auth', arguments[0]);" +
+                        "window.localStorage.setItem('gs-tour', arguments[1]);",
+                    session.authStateJson(), session.tourStateJson());
+                break;
+            } catch (Exception e) {
+                sleep(400);
+            }
+        }
 
-        com.codeborne.selenide.Selenide.refresh();
-        com.codeborne.selenide.Selenide.$("body").shouldBe(com.codeborne.selenide.Condition.visible, java.time.Duration.ofSeconds(15));
-        sleep(2000);
+
+        // 4. Navigate directly to authenticated workspace dashboard
+        String targetUrl = "/" + session.workspaceId() + "/dashboard";
+        openPath(targetUrl);
+        com.codeborne.selenide.Selenide.$("main, body").shouldBe(com.codeborne.selenide.Condition.visible, java.time.Duration.ofSeconds(20));
     }
+
+
 
 }
