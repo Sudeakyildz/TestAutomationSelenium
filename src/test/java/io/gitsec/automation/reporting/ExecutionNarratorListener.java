@@ -6,19 +6,63 @@ import org.testng.ITestListener;
 import org.testng.ITestResult;
 
 public final class ExecutionNarratorListener implements ITestListener, ISuiteListener {
-    @Override public void onStart(ISuite suite) { event("SUITE_START", suite.getName(), "Test paketi hazırlanıyor"); }
-    @Override public void onFinish(ISuite suite) { event("SUITE_END", suite.getName(), "Test paketi tamamlandı"); }
-    @Override public void onTestStart(ITestResult result) {
-        event("TEST_START", title(result), description(result, "Senaryo çalıştırılıyor"));
+
+    private static final String RESET  = "\u001B[0m";
+    private static final String BOLD   = "\u001B[1m";
+    private static final String GREEN  = "\u001B[32m";
+    private static final String RED    = "\u001B[31m";
+    private static final String YELLOW = "\u001B[33m";
+    private static final String CYAN   = "\u001B[36m";
+    private static final String DIM    = "\u001B[2m";
+
+    @Override
+    public void onStart(ISuite suite) {
+        System.out.println();
+        System.out.println(BOLD + CYAN + "================================================================" + RESET);
+        System.out.println(BOLD + CYAN + "  TEST SUITE: " + suite.getName() + RESET);
+        System.out.println(BOLD + CYAN + "================================================================" + RESET);
+        System.out.println(machineFormat("SUITE_START", suite.getName(), "Test paketi hazirlaniyor"));
     }
-    @Override public void onTestSuccess(ITestResult result) {
-        event("PASS", title(result), duration(result) + " ms");
+
+    @Override
+    public void onFinish(ISuite suite) {
+        System.out.println();
+        System.out.println(BOLD + DIM + "----------------------------------------------------------------" + RESET);
+        System.out.println(BOLD + CYAN + "  Suite tamamlandi: " + suite.getName() + RESET);
+        System.out.println(BOLD + DIM + "----------------------------------------------------------------" + RESET);
+        System.out.println(machineFormat("SUITE_END", suite.getName(), "Test paketi tamamlandi"));
     }
-    @Override public void onTestFailure(ITestResult result) {
-        event("FAIL", title(result), duration(result) + " ms · " + message(result, "Beklenmeyen test hatası"));
+
+    @Override
+    public void onTestStart(ITestResult result) {
+        System.out.println();
+        System.out.println(BOLD + DIM + "+--------------------------------------------------------------+" + RESET);
+        System.out.println(BOLD + "|  TEST: " + title(result) + RESET);
+        System.out.println(BOLD + DIM + "+--------------------------------------------------------------+" + RESET);
+        System.out.println(machineFormat("TEST_START", title(result), description(result, "Senaryo calistiriliyor")));
     }
-    @Override public void onTestSkipped(ITestResult result) {
-        event("SKIP", title(result), message(result, "Çalıştırma koşulu sağlanmadı"));
+
+    @Override
+    public void onTestSuccess(ITestResult result) {
+        System.out.println();
+        System.out.println(BOLD + GREEN + "  [PASS] " + title(result) + DIM + " (" + duration(result) + " ms)" + RESET);
+        System.out.println(machineFormat("PASS", title(result), duration(result) + " ms"));
+    }
+
+    @Override
+    public void onTestFailure(ITestResult result) {
+        System.out.println();
+        System.out.println(BOLD + RED + "  [FAIL] " + title(result) + DIM + " (" + duration(result) + " ms)" + RESET);
+        System.out.println(RED + "  Sebep: " + message(result, "Beklenmeyen test hatasi") + RESET);
+        System.out.println(machineFormat("FAIL", title(result), duration(result) + " ms - " + message(result, "Beklenmeyen test hatasi")));
+    }
+
+    @Override
+    public void onTestSkipped(ITestResult result) {
+        System.out.println();
+        System.out.println(BOLD + YELLOW + "  [SKIP] " + title(result) + RESET);
+        System.out.println(YELLOW + "  Sebep: " + message(result, "Calistirma kosulu saglanmadi") + RESET);
+        System.out.println(machineFormat("SKIP", title(result), message(result, "Calistirma kosulu saglanmadi")));
     }
 
     private static String title(ITestResult result) {
@@ -45,9 +89,8 @@ public final class ExecutionNarratorListener implements ITestListener, ISuiteLis
         return result.getThrowable().getMessage().replace('|', '/').lines().findFirst().orElse(fallback);
     }
 
-    private static void event(String type, String title, String detail) {
-        System.out.println("[GITSEC] " + type + " -> " + title + " (" + detail + ")");
-        System.out.println("GITSEC_EVENT|" + type + "|" + sanitize(title) + "|" + sanitize(detail));
+    private static String machineFormat(String type, String title, String detail) {
+        return "GITSEC_EVENT|" + type + "|" + sanitize(title) + "|" + sanitize(detail);
     }
 
     private static String sanitize(String text) {

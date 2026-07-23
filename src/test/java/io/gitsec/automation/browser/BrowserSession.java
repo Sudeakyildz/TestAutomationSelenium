@@ -30,6 +30,9 @@ public final class BrowserSession {
             ChromeOptions options = new ChromeOptions();
             configureChromeBinaryOverride(options);
             options.addArguments("--no-sandbox", "--disable-gpu", "--disable-http2", "--disable-http-cache");
+            org.openqa.selenium.logging.LoggingPreferences logPrefs = new org.openqa.selenium.logging.LoggingPreferences();
+            logPrefs.enable(org.openqa.selenium.logging.LogType.BROWSER, java.util.logging.Level.ALL);
+            options.setCapability("goog:loggingPrefs", logPrefs);
             if (isHeadless) {
                 options.addArguments("--headless=new");
             } else {

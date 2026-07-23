@@ -26,21 +26,41 @@ public final class LoginPage {
 
     public LoginPage openWithCaptchaTestDouble() {
         openPathWithInitScript("/sign-in", """
-            window.grecaptcha = {
-              ready: callback => callback(),
-              execute: () => Promise.resolve('mock-recaptcha-token'),
-              getResponse: () => 'mock-recaptcha-token'
+            window.jsErrors = [];
+            const originalError = console.error;
+            console.error = function(...args) {
+              window.jsErrors.push(args.map(a => String(a)).join(' '));
+              originalError.apply(console, args);
             };
-            window.turnstile = {
-              render: (_element, options) => {
-                if (options && typeof options.callback === 'function') {
-                  queueMicrotask(() => options.callback('mock-turnstile-token'));
-                }
-                return 'mock-turnstile-widget';
-              },
-              reset: () => {},
-              getResponse: () => 'mock-turnstile-token'
-            };
+            setInterval(() => {
+              if (!window.turnstile || !window.turnstile.isMock) {
+                window.turnstile = {
+                  isMock: true,
+                  render: (_element, options) => {
+                    if (options && typeof options.callback === 'function') {
+                      queueMicrotask(() => options.callback('mock-turnstile-token'));
+                    }
+                    return 'mock-turnstile-widget';
+                  },
+                  reset: () => {},
+                  getResponse: () => 'mock-turnstile-token'
+                };
+              }
+              if (!window.grecaptcha || !window.grecaptcha.isMock) {
+                window.grecaptcha = {
+                  isMock: true,
+                  ready: callback => callback(),
+                  execute: () => Promise.resolve('mock-recaptcha-token'),
+                  getResponse: () => 'mock-recaptcha-token',
+                  render: (element, options) => {
+                    if (options && typeof options.callback === 'function') {
+                      queueMicrotask(() => options.callback('mock-recaptcha-token'));
+                    }
+                    return 'mock-recaptcha-widget';
+                  }
+                };
+              }
+            }, 50);
             """);
         email.shouldBe(visible, Duration.ofSeconds(15));
         return this;

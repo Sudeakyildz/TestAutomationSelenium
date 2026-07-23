@@ -20,23 +20,23 @@ public final class AuthenticationBootstrapListener implements ISuiteListener {
     public void onStart(ISuite suite) {
         TestEnvironment environment = TestEnvironment.current();
         if (environment.skipGlobalSetup()) {
-            event("SETUP_SKIP", "Global authentication hazırlığı atlandı",
-                "SKIP_GLOBAL_SETUP=true; seçili testler kendi oturum gereksinimini yönetecek");
+            event("SETUP_SKIP", "Global authentication hazirigi atlandi",
+                "SKIP_GLOBAL_SETUP=true; secili testler kendi oturum gereksinimini yonetecek");
             return;
         }
         boolean authenticationRequired = suite.getAllMethods().stream()
             .map(ITestNGMethod::getRealClass)
             .anyMatch(AuthenticationBootstrapListener::requiresAuthentication);
         if (!authenticationRequired) {
-            event("SETUP_SKIP", "Global authentication hazırlığı gerekmiyor",
-                "Seçili pakette yalnızca oturumsuz testler bulunuyor");
+            event("SETUP_SKIP", "Global authentication hazirligi gerekmiyor",
+                "Secili pakette yalnizca oturumsuz testler bulunuyor");
             return;
         }
-        event("SETUP_START", "Global authentication hazırlanıyor",
-            "Oturum isteyen testler için kullanıcı ve workspace bilgileri doğrulanıyor");
+        event("SETUP_START", "Global authentication hazirlaniyor",
+            "Oturum isteyen testler icin kullanici ve workspace bilgileri dogrulaniyor");
         new SessionManager(environment).getOrCreate();
-        event("SETUP_PASS", "Global authentication hazır",
-            "Oturum güvenli önbelleğe alındı; gizli bilgiler loglanmadı");
+        event("SETUP_PASS", "Global authentication hazir",
+            "Oturum guvenli onbellege alindi; gizli bilgiler loglanmadi");
     }
 
     static boolean requiresAuthentication(Class<?> testClass) {

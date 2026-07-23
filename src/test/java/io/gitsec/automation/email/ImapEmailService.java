@@ -40,14 +40,14 @@ public final class ImapEmailService {
     }
 
     public ResetEmail waitForResetEmail(Duration timeout, Instant requestedAt, String recipientEmail) {
-        StepLogger.step("Şifre sıfırlama e-postası IMAP üzerinden bekleniyor (sunucu: " + host + ")");
+        StepLogger.step("Sifre sifirlama e-postasi IMAP uzerinden bekleniyor (sunucu: " + host + ")");
         ResetEmail[] result = new ResetEmail[1];
         await().atMost(timeout).pollInterval(Duration.ofSeconds(3)).until(() -> {
             result[0] = findResetEmail(requestedAt.minusSeconds(10), recipientEmail).orElse(null);
             return result[0] != null;
         });
-        StepLogger.pass("Şifre sıfırlama e-postası doğrulandı: konu=" + result[0].subject()
-            + ", gönderen=" + result[0].from());
+        StepLogger.pass("Sifre sifirlama e-postasi dogrulandi: konu=" + result[0].subject()
+            + ", gonderen=" + result[0].from());
         return result[0];
     }
 
