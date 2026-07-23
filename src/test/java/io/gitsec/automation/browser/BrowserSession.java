@@ -29,13 +29,10 @@ public final class BrowserSession {
         if ("chrome".equalsIgnoreCase(Configuration.browser)) {
             ChromeOptions options = new ChromeOptions();
             configureChromeBinaryOverride(options);
-            options.addArguments("--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--remote-allow-origins=*");
-            options.addArguments("--disable-blink-features=AutomationControlled");
-            options.setExperimentalOption("excludeSwitches", java.util.Collections.singletonList("enable-automation"));
-            options.setExperimentalOption("useAutomationExtension", false);
-            options.setPageLoadStrategy(org.openqa.selenium.PageLoadStrategy.NORMAL);
-
-
+            options.addArguments("--no-sandbox", "--disable-gpu", "--disable-http2", "--disable-http-cache");
+            org.openqa.selenium.logging.LoggingPreferences logPrefs = new org.openqa.selenium.logging.LoggingPreferences();
+            logPrefs.enable(org.openqa.selenium.logging.LogType.BROWSER, java.util.logging.Level.ALL);
+            options.setCapability("goog:loggingPrefs", logPrefs);
             if (isHeadless) {
                 options.addArguments("--headless=new");
             } else {

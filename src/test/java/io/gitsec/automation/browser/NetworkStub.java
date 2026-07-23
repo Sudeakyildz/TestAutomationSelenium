@@ -34,14 +34,19 @@ public final class NetworkStub implements AutoCloseable {
         DevTools devTools = browser.getDevTools();
         AtomicInteger matchedPostCount = new AtomicInteger();
         devTools.createSessionIfThereIsNotOne();
+        // Match all URLs in DevTools, filter urlPattern in Java code for robust matching
         RequestPattern pattern = new RequestPattern(
-            Optional.of(urlPattern), Optional.empty(), Optional.of(RequestStage.REQUEST));
+            Optional.empty(), Optional.empty(), Optional.of(RequestStage.REQUEST));
         devTools.send(Fetch.enable(Optional.of(List.of(pattern)), Optional.of(false)));
 
+        String cleanPattern = urlPattern.replace("*", "");
         String encodedBody = Base64.getEncoder()
             .encodeToString(responseBody.getBytes(StandardCharsets.UTF_8));
         devTools.addListener(Fetch.requestPaused(), paused -> {
-            if (!"POST".equalsIgnoreCase(paused.getRequest().getMethod())) {
+            String url = paused.getRequest().getUrl();
+            boolean isMatch = urlPattern.equals("*") || url.contains(cleanPattern);
+            
+            if (!isMatch || !"POST".equalsIgnoreCase(paused.getRequest().getMethod())) {
                 devTools.send(Fetch.continueRequest(
                     paused.getRequestId(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty()));

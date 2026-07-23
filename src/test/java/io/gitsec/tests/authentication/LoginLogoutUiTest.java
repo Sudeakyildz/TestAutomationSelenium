@@ -37,14 +37,17 @@ public final class LoginLogoutUiTest extends UiTestLifecycle {
         DashboardPage dashboard = new DashboardPage();
         dashboard.shouldBeLoaded(session.workspaceId());
         dashboard.shouldDisplayNavigationAndHeader();
+        com.codeborne.selenide.Selenide.sleep(4000); // Visual pause to view dashboard
 
         StepLogger.step("3. Profil menüsünden Sign out gerçekleştiriliyor");
         LogoutPage logout = new LogoutPage();
         logout.signOut();
+        com.codeborne.selenide.Selenide.sleep(2000); // Visual pause after clicking sign out
 
         StepLogger.step("4. Sign out sonrası sign-in sayfasına yönlendirme doğrulanıyor");
         LoginPage login = new LoginPage();
         login.submitButton().shouldBe(visible, Duration.ofSeconds(15));
+        com.codeborne.selenide.Selenide.sleep(4000); // Visual pause to view final sign-in page
         StepLogger.pass("Giriş ve çıkış testi başarıyla tamamlandı");
     }
 }

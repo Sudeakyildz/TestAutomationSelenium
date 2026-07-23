@@ -57,6 +57,10 @@ public final class BrowserNavigator {
 
         if (!basicAuthInitialized) {
             basicAuthInitialized = true;
+            if (environment.basicAuthUser().isPresent() && environment.basicAuthPassword().isPresent()) {
+                String cleanUrl = buildTargetUrl(target, environment);
+                open(cleanUrl);
+            }
         }
     }
 
