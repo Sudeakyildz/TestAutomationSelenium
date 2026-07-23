@@ -591,11 +591,14 @@ public final class AutomationDashboardServer {
             tests("Happy Path", "Workspace ayarları ve workspace değiştirici navigasyonunu doğrular.", "WorkspaceSettingsUiTest,WorkspaceSwitcherUiTest"),
             tests("Edge Case", "Rol, izin ve geçersiz üye/repository işlemlerini sınar.", "WorkspaceRoleUiTest")));
         map.put("github-connect", suite("GitHub Bağlantısı", "GitHub hesabının GitSec'e eklenmesi ve provider bağlantı ekranının erişilebilirliğini doğrular.", "repository", "branch",
-            tests("Happy Path", "GitHub provider yapılandırma ve bağlantı görünümünü kontrol eder.", "GitHubProviderUiTest"),
-            tests("Edge Case", "OAuth popup, iptal ve hızlı tıklama dayanıklılığını sınar.", "RepositoriesEdgeCasesUiTest")));
+            tests("Happy Path", "GitHub provider yapılandırma ve bağlantı görünümünü kontrol eder.", "GitHubProviderUiTest#githubProviderConnectionAndOAuthFlowVerification"),
+            tests("Edge Case", "OAuth popup, iptal ve hızlı tıklama dayanıklılığını sınar.", "GitHubProviderUiTest#githubProviderConnectionSpamClickVerification,GitHubProviderUiTest#githubProviderOAuthDismissVerification")));
+
         map.put("bitbucket-connect", suite("Bitbucket Bağlantısı", "Bitbucket/Atlassian sağlayıcısının eklenmesi ve bağlantı sonrası repository yönetimini doğrular.", "repository", "branch",
-            tests("Happy Path", "Bitbucket provider yapılandırma ve bağlantı görünümünü kontrol eder.", "BitbucketProviderUiTest"),
-            tests("Edge Case", "OAuth popup, iptal, OTP ve ağ sınırlarını kontrol eder.", "RepositoriesEdgeCasesUiTest")));
+            tests("Happy Path", "Bitbucket provider yapılandırma ve bağlantı görünümünü kontrol eder.", "BitbucketProviderUiTest#bitbucketProviderConnectionAndOAuthFlowVerification"),
+            tests("Edge Case", "OAuth popup, iptal ve kapatma kısıtlarını kontrol eder.", "BitbucketProviderUiTest#bitbucketModalCancelAndDismissVerification,BitbucketProviderUiTest#bitbucketOAuthDismissVerification")));
+
+
         map.put("repository-include", suite("Depo Dahil Etme", "Seçilen GitHub veya Bitbucket depolarının yedekleme kapsamına alınmasını doğrular.", "repository", "branch",
             tests("Happy Path", "Tek depo veya görünür listedeki depolar için include seçimini doğrular.", "RepositoryFilterUiTest"),
             tests("Edge Case", "Sayfalar arası seçim, limit ve hızlı provider geçişlerini sınar.", "RepositoriesEdgeCasesUiTest")));

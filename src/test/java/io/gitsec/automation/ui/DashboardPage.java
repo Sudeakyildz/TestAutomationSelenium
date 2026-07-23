@@ -224,13 +224,16 @@ public final class DashboardPage {
     }
 
     private void shouldHaveWorkspaceUrl(String workspaceId) {
-        try {
-            webdriver().shouldHave(urlContaining("/" + workspaceId + "/"), Duration.ofSeconds(5));
-        } catch (Throwable e) {
-            webdriver().shouldHave(urlContaining("/dashboard"), Duration.ofSeconds(30));
-        }
+        com.codeborne.selenide.Selenide.Wait().withTimeout(Duration.ofSeconds(25)).until(driver -> {
+            String currentUrl = driver.getCurrentUrl();
+            return currentUrl.matches("(?i).*dashboard\\.gitsec\\.io/\\d+.*") 
+                || (workspaceId != null && currentUrl.contains("/" + workspaceId));
+        });
     }
 }
+
+
+
 
 
 

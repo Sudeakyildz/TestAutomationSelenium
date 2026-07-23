@@ -40,6 +40,8 @@ public final class BrowserSession {
             }
             Configuration.browserCapabilities = options;
         }
+
+
         SelenideLogger.addListener("allure", new AllureSelenide()
             .screenshots(true)
             .savePageSource(true));

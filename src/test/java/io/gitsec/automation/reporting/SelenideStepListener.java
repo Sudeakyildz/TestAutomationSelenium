@@ -17,7 +17,6 @@ public final class SelenideStepListener implements LogEventListener {
         String subject = event.getSubject();
         if (subject == null || subject.isBlank()) subject = "UI islemi";
         String lower = subject.toLowerCase(java.util.Locale.ROOT);
-        if (lower.contains("create()") || lower.contains("about:blank") || lower.equals("close()")) return;
 
         String status = switch (event.getStatus()) {
             case PASS -> "STEP_PASS";
@@ -73,3 +72,4 @@ public final class SelenideStepListener implements LogEventListener {
         return text.replace('|', '/').replace('\r', ' ').replace('\n', ' ');
     }
 }
+

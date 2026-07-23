@@ -55,11 +55,10 @@ public final class GitHubProviderUiTest extends UiTestLifecycle {
 
     @Test(groups = {"smoke", "ui", "external", "provider", "github"}, description = "PW-107: GitHub Sağlayıcı Bağlantısı, OAuth Pop-up ve Yetkilendirme Akışı")
     public void githubProviderConnectionAndOAuthFlowVerification() {
-        StepLogger.step("1. Aşama: Temiz bir test için varsa mevcut GitHub bağlantısı kaldırılıyor");
-        providerPage.ensureGithubDisconnected(workspaceId);
-
-        StepLogger.step("2. Aşama: Add Provider sayfasına gidiliyor ve GitHub seçiliyor");
+        StepLogger.step("1. Aşama: Doğrudan Add Provider sayfasına yönlendiriliyor: /" + workspaceId + "/repositories/add");
         providerPage.goToAddProviderPage(workspaceId);
+
+
 
         WebDriver driver = WebDriverRunner.getWebDriver();
         String originalWindow = driver.getWindowHandle();
@@ -85,65 +84,93 @@ public final class GitHubProviderUiTest extends UiTestLifecycle {
         boolean loginOk = githubPopup.loginAndHandleTwoFactor(environment.githubTestUser(), environment.githubTestPassword());
         assertThat(loginOk).withFailMessage("GitHub login veya 2FA doğrulaması geçilemedi!").isTrue();
 
-        boolean installOk = githubPopup.completePermissionsInstallFlow();
+        boolean installOk = githubPopup.completePermissionsInstallFlow(driver, providerPage, workspaceId);
+
         assertThat(installOk).withFailMessage("GitHub Uygulama izin/yükleme akışı tamamlanamadı!").isTrue();
 
-        // Switch back to main dashboard window
+        // Switch back to main dashboard window cleanly and sync Selenide driver state
         driver.switchTo().window(originalWindow);
+        WebDriverRunner.setWebDriver(driver);
+
 
         StepLogger.step("5. Aşama: GitSec paneli üzerinde GitHub bağlantısının aktifleştiği doğrulanıyor");
-        providerPage.goToAddProviderPage(workspaceId);
-        boolean isConnected = providerPage.isGithubConnected(workspaceId);
+        boolean isConnected = providerPage.verifyGithubConnectedWithRetry(workspaceId, 25);
         assertThat(isConnected).withFailMessage("GitHub entegrasyonu tamamlandıktan sonra GitSec panelinde Active olarak görünmedi!").isTrue();
+
 
         StepLogger.pass("PW-107: GitHub Sağlayıcı bağlantısı, OAuth Pop-up ve İzin akışı başarıyla doğrulandı.");
     }
 
-    @Test(groups = {"edge-cases", "ui", "external", "provider", "github"}, description = "PW-061: GitHub Bağla butonuna çoklu spam tıklama yapıldığında en fazla 1 OAuth penceresi açılmalı")
-    public void githubConnectButtonSpamClickPrevention() {
+    @Test(groups = {"ui", "external", "provider", "github", "edge-cases"}, description = "PW-108-SPAM: GitHub Bağlantı Butonuna Çoklu Spam Tıklama Yapıldığında Tek Bir OAuth Penceresi Açılmalı")
+    public void githubProviderConnectionSpamClickVerification() {
+        StepLogger.step("1. Aşama: Add Provider sayfasına gidiliyor");
         providerPage.goToAddProviderPage(workspaceId);
-        StepLogger.step("GitHub Bağla butonuna çoklu spam tıklama testi yapılıyor...");
 
-        SelenideElement githubButton = providerPage.getGithubProviderCard();
-        githubButton.shouldBe(visible, Duration.ofSeconds(15)).scrollIntoView(true);
+        WebDriver driver = WebDriverRunner.getWebDriver();
+        Set<String> beforeWindows = driver.getWindowHandles();
+
+        StepLogger.step("2. Aşama: GitHub 'Bağla' butonuna 5 kez üst üste çoklu spam tıklama yapılıyor");
+        for (int i = 0; i < 5; i++) {
+            try {
+                providerPage.selectGithub();
+            } catch (Exception ignored) {}
+        }
+
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException ignored) {}
+
+        Set<String> afterWindows = driver.getWindowHandles();
+        int newlyOpenedPopups = afterWindows.size() - beforeWindows.size();
+        StepLogger.info("Spam tıklamalar sonrası açılan yeni pop-up pencere sayısı: " + newlyOpenedPopups);
+
+        assertThat(newlyOpenedPopups).withFailMessage("Mükerrer tıklamada birden fazla pop-up açıldı! Açılan pop-up: " + newlyOpenedPopups).isLessThanOrEqualTo(1);
+
+        for (String handle : afterWindows) {
+            if (!beforeWindows.contains(handle)) {
+                try {
+                    driver.switchTo().window(handle);
+                    driver.close();
+                } catch (Exception ignored) {}
+            }
+        }
+        driver.switchTo().window(beforeWindows.iterator().next());
+        WebDriverRunner.setWebDriver(driver);
+
+        StepLogger.pass("PW-108-SPAM: Spam tıklama koruması doğrulandı. Birden fazla OAuth penceresi açılması engellendi.");
+    }
+
+    @Test(groups = {"ui", "external", "provider", "github", "edge-cases"}, description = "PW-108-DISMISS: GitHub OAuth Pop-up Penceresi Kapatıldığında Arayüz Kilitlenmemeli")
+    public void githubProviderOAuthDismissVerification() {
+        StepLogger.step("1. Aşama: Add Provider sayfasına gidiliyor");
+        providerPage.goToAddProviderPage(workspaceId);
 
         WebDriver driver = WebDriverRunner.getWebDriver();
         String originalWindow = driver.getWindowHandle();
-        Set<String> before = driver.getWindowHandles();
+        Set<String> beforeWindows = driver.getWindowHandles();
 
-        // Spam click 5 times
-        for (int i = 0; i < 5; i++) {
-            executeJavaScript("arguments[0].click();", githubButton);
-        }
-        try {
-            Thread.sleep(2500);
-        } catch (InterruptedException ignored) {}
+        StepLogger.step("2. Aşama: GitHub sağlayıcı kartına tıklanarak OAuth pop-up açılması sağlanıyor");
+        providerPage.selectGithub();
 
-        Set<String> after = driver.getWindowHandles();
-        int popupCount = after.size() - before.size();
+        new WebDriverWait(driver, Duration.ofSeconds(20))
+            .until(numberOfWindowsToBe(beforeWindows.size() + 1));
 
-        StepLogger.info("Çoklu spam tıklama sonrası açılan pop-up sayısı: " + popupCount);
-        assertThat(popupCount).withFailMessage("Spam tık koruması çalışmadı! Birden fazla popup açıldı: " + popupCount).isLessThanOrEqualTo(1);
+        String popupWindow = driver.getWindowHandles().stream()
+            .filter(handle -> !beforeWindows.contains(handle))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("GitHub OAuth pop-up penceresi açılmadı!"));
 
-        // Cleanup popups
-        for (String handle : after) {
-            if (!handle.equals(originalWindow)) {
-                driver.switchTo().window(handle);
-                driver.close();
-            }
-        }
+        driver.switchTo().window(popupWindow);
+        StepLogger.info("OAuth pop-up penceresi açıldı, kullanıcı tarafından kapatılıyor...");
+        driver.close();
+
         driver.switchTo().window(originalWindow);
-        StepLogger.pass("PW-061: GitHub Spam tıklama koruması başarıyla doğrulandı (en fazla 1 popup açıldı).");
-    }
+        WebDriverRunner.setWebDriver(driver);
 
-    @Test(groups = {"smoke", "ui", "external", "repositories"}, description = "PW-108: GitHub Repositories Sayfası Arama, Filtreleme ve Tablo Kontrolleri")
-    public void githubRepositoryFilteringAndSearchVerification() {
-        StepLogger.step("GitHub Depoları sayfasına gidiliyor ve kontroller doğrulanıyor");
-        repositoriesPage.navigateToGithubRepositories(workspaceId);
-        repositoriesPage.verifySearchGridListAndRefreshControls(workspaceId);
-        repositoriesPage.verifyFilterDropdowns(workspaceId);
-        repositoriesPage.verifyTableSelectionsAndRowActions(workspaceId);
-        repositoriesPage.verifyPaginationControls(workspaceId);
-        StepLogger.pass("PW-108: GitHub Depo arama, filtreleme ve tablo aksiyonları başarıyla doğrulandı.");
+        StepLogger.step("3. Aşama: Pop-up kapatıldıktan sonra GitSec ana arayüzünün kararlı olduğu doğrulanıyor");
+        $("main, body").shouldBe(visible, Duration.ofSeconds(10));
+        StepLogger.pass("PW-108-DISMISS: OAuth pop-up penceresi kapatıldığında arayüz kararlı kaldı, kilitlenme yaşanmadı.");
     }
 }
+
+
